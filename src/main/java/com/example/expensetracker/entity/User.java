@@ -17,14 +17,14 @@ public class User {
     private Long id;
 
     @Column(nullable=false,unique = true,length = 255)
-    private Long email;
+    private String email;
 
     @Column(name="password_hash",nullable=false)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable=false,length = 255)
-    private Role role;
+    @Column(nullable=false,length = 20)
+    private Role role=Role.USER;
 
     @Column(nullable = false)
     private boolean enabled = true;
