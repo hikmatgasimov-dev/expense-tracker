@@ -1,0 +1,92 @@
+package com.example.expensetracker.controller.api;
+
+
+import com.example.expensetracker.dto.RegisterRequest;
+import com.example.expensetracker.dto.UserResponse;
+import com.example.expensetracker.entity.Role;
+import com.example.expensetracker.exception.ConflictException;
+import com.example.expensetracker.service.AuthService;
+import org.springframework.http.MediaType;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(AuthApiController.class)
+@AutoConfigureMockMvc(addFilters = false)
+public class AuthApiControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private AuthService authService;
+
+    @Test
+    void register_returns201AndUserWithoutPassword() throws Exception {
+        when(authService.register(any(RegisterRequest.class)))
+                .thenReturn(new UserResponse(1L, "anna@example.com", Role.USER, true));
+
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(""" 
+                                 {"email": "anna@example.com", "password": "secret123"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.email").value("anna@example.com"))
+                .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void register_returns400WhenEmailIsInvalid() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "not-an-email", "password": "secret123"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"));
+
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void register_returns400WhenPasswordIsTooShort() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "anna@example.com", "password": "123"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"));
+
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void register_returns409WhenEmailAlreadyExists() throws Exception {
+        when(authService.register(any(RegisterRequest.class)))
+                .thenThrow(new ConflictException("Email is already registered"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "anna@example.com", "password": "secret123"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Email is already registered"));
+    }
+
+
+}
