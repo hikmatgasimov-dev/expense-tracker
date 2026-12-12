@@ -2,7 +2,7 @@ package com.example.expensetracker.config;
 
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import lombok.Value;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
