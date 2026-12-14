@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.core.AuthenticationException;
 
 import java.util.List;
 
@@ -16,21 +17,26 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex){
-        return build(HttpStatus.CONFLICT,ex.getMessage(), List.of());
+    public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), List.of());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+        return build(HttpStatus.UNAUTHORIZED, "Invalid email or password", List.of());
     }
 
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex){
-        List <String> errors=ex.getBindingResult().getFieldErrors().stream()
-                .map(error->error.getField()+ ": "+error.getDefaultMessage()).toList();
-        return build(HttpStatus.BAD_REQUEST,"Validation failed",errors);
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        List<String> errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage()).toList();
+        return build(HttpStatus.BAD_REQUEST, "Validation failed", errors);
     }
 
 
-    private ResponseEntity<ErrorResponse> build(HttpStatus status,String message,List<String> errors){
-        return ResponseEntity.status(status).body(new ErrorResponse(status.value(),message,errors));
+    private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, List<String> errors) {
+        return ResponseEntity.status(status).body(new ErrorResponse(status.value(), message, errors));
     }
 
 

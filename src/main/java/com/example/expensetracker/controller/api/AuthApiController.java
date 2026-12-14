@@ -1,6 +1,8 @@
 package com.example.expensetracker.controller.api;
 
 
+import com.example.expensetracker.dto.LoginRequest;
+import com.example.expensetracker.dto.LoginResponse;
 import com.example.expensetracker.dto.RegisterRequest;
 import com.example.expensetracker.dto.UserResponse;
 import com.example.expensetracker.service.AuthService;
@@ -21,6 +23,11 @@ public class AuthApiController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public LoginResponse login (@Valid @RequestBody LoginRequest request){
+        return  authService.login(request);
     }
 
 }
