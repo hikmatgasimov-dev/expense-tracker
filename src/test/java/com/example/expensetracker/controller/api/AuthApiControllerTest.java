@@ -23,6 +23,11 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.testcontainers.shaded.org.hamcrest.Matchers.containsString;
+import com.example.expensetracker.exception.NotFoundException;
+import org.springframework.security.access.AccessDeniedException;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 @WebMvcTest(AuthApiController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -133,6 +138,62 @@ public class AuthApiControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").value("Invalid email or password"));
+    }
+
+    @Test
+    void notFoundException_returns404WithItsMessage() throws Exception {
+        when(authService.register(any(RegisterRequest.class)))
+                .thenThrow(new NotFoundException("Thing not found"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "anna@example.com", "password": "secret123"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Thing not found"));
+    }
+
+    @Test
+    void accessDeniedException_returns403() throws Exception {
+        when(authService.register(any(RegisterRequest.class)))
+                .thenThrow(new AccessDeniedException("no"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "anna@example.com", "password": "secret123"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("You are not allowed to do this."));
+    }
+
+    @Test
+    void malformedJson_returns400() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ this is not json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Malformed JSON request"));
+
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void unexpectedException_returns500WithoutInternalDetails() throws Exception {
+        when(authService.register(any(RegisterRequest.class)))
+                .thenThrow(new IllegalStateException("database password is hunter2"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "anna@example.com", "password": "secret123"}
+                                """))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("Something went wrong. Please try again later."))
+                .andExpect(content().string(not(containsString("hunter2"))));
     }
 
 
